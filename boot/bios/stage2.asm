@@ -292,19 +292,19 @@ protected_mode_entry:
     jne ata_magic_error
     mov esi, ata_ok_message
     call pm_puts
-.pm_halt:
+pm_halt:
     cli
     hlt
-    jmp .pm_halt
+    jmp pm_halt
 
 ata_error:
     mov esi, ata_error_message
     call pm_puts
-    jmp .pm_halt
+    jmp pm_halt
 ata_magic_error:
     mov esi, ata_magic_message
     call pm_puts
-    jmp .pm_halt
+    jmp pm_halt
 
 pm_puts:
     lodsb
