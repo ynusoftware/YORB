@@ -123,6 +123,7 @@ puts:
     lodsb
     test al, al
     jz .done
+    out 0xE9, al
     mov ah, 0x0E
     mov bx, 0x0007
     int 0x10
@@ -146,6 +147,7 @@ print_hex32:
     add al, 7
 .digit:
     add al, '0'
+    out 0xE9, al
     push bx
     mov ah, 0x0E
     mov bh, 0

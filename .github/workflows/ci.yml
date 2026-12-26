@@ -10,13 +10,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install NASM
+      - name: Install NASM and QEMU
         run: |
           sudo apt-get update
-          sudo apt-get install -y nasm
+          sudo apt-get install -y nasm qemu-system-x86 e2fsprogs
       - name: Build parser and BIOS bootstrap
         run: |
           make
           make test
           make check-config
           make bios-stage
+      - name: Boot BIOS ext2 fixture in QEMU
+        run: |
+          truncate -s 64M build/boot.img
+          python3 - <<'PY'
+          import struct
+          p = 'build/boot.img'
+          with open(p, 'r+b') as f:
+              f.seek(446)
+              f.write(struct.pack('<B3sB3sII', 0x80, b'\x00\x02\x00', 0x83, b'\xff\xff\xff', 2048, 129024))
+              f.write(bytes(48))
+              f.write(b'\x55\xaa')
+          PY
+          mke2fs -q -t ext2 -b 1024 -F -E offset=1048576 build/boot.img 64512
+          make patch-mbr IMAGE=build/boot.img
+          dd if=build/yorb-stage2.bin of=build/boot.img bs=512 seek=1 conv=notrunc status=none
+          timeout 10s qemu-system-x86_64 -machine pc -m 128M -drive file=build/boot.img,format=raw,if=ide,index=0 -boot c -display none -serial none -monitor none -debugcon file:build/boot.log -no-reboot || test "$?" -eq 124
+          cat build/boot.log
+          grep -Fq 'YORB BIOS second stage' build/boot.log
+          grep -Fq 'YORB: ext2 partition found at LBA 0x00000800' build/boot.log
