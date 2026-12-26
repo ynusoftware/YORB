@@ -68,7 +68,6 @@ static int parse_timeout(char *value, yorb_config_t *cfg) {
 
 int yorb_config_parse(const char *source, yorb_config_t *out) {
     char line[512];
-    size_t line_no = 0;
     const char *cursor;
     yorb_entry_t *entry = NULL;
     int saw_sys = 0, saw_tmo = 0;
@@ -86,7 +85,6 @@ int yorb_config_parse(const char *source, yorb_config_t *out) {
         line[len] = '\0';
         cursor += len;
         if (*cursor == '\n') ++cursor;
-        ++line_no;
 
         text = trim(line);
         if (!*text || *text == '#') continue;
