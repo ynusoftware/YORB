@@ -146,10 +146,12 @@ print_hex32:
     add al, 7
 .digit:
     add al, '0'
+    push bx
     mov ah, 0x0E
     mov bh, 0
     mov bl, 7
     int 0x10
+    pop bx
     loop .hex
     pop dx
     pop cx
