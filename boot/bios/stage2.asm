@@ -3,6 +3,8 @@ ORG 0x8000
 
 %define MBR_PARTITION_TABLE 0x7DBE
 %define SUPERBLOCK_BUFFER  0x0600
+%define E820_BUFFER         0x5000
+%define E820_MAX            32
 
 start:
     cli
@@ -244,8 +246,6 @@ print_hex32:
     pop eax
     ret
 
-%define E820_BUFFER 0x5000
-%define E820_MAX 32
 
 boot_drive: db 0
 e820_count: dw 0
