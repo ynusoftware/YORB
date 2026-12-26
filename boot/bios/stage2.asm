@@ -36,20 +36,20 @@ start:
     call print_hex32
     mov si, next_message
     call puts
-.halt:
+halt_forever:
     cli
     hlt
-    jmp .halt
+    jmp halt_forever
 
 edd_error:
     mov si, edd_message
     call puts
-    jmp .halt
+    jmp halt_forever
 
 no_ext2:
     mov si, no_ext2_message
     call puts
-    jmp .halt
+    jmp halt_forever
 
 find_ext2_partition:
     mov di, MBR_PARTITION_TABLE
