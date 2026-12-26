@@ -1,8 +1,9 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 CPPFLAGS += -Iinclude
+NASM ?= nasm
 
-.PHONY: all test clean check-config
+.PHONY: all test test-ext2 clean check-config bios-stage
 all: build/yorb-config-check
 
 build:
@@ -14,19 +15,19 @@ build/yorb-config-check: src/config.c src/config_check.c include/yorb_config.h |
 build/test-config: src/config.c tests/test_config.c include/yorb_config.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) src/config.c tests/test_config.c -o $@
 
-test: build/test-config
+build/test-ext2: src/ext2.c tests/test_ext2.c include/yorb_ext2.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) src/ext2.c tests/test_ext2.c -o $@
+
+test: build/test-config build/test-ext2
 	./build/test-config
+	./build/test-ext2
+
+test-ext2: build/test-ext2
+	./build/test-ext2
 
 check-config: build/yorb-config-check
 	./build/yorb-config-check examples/yorb.cfg
 
-clean:
-	rm -rf build
-
-# BIOS/MBR bootstrap artifacts (requires NASM).
-NASM ?= nasm
-
-.PHONY: bios-stage
 bios-stage: build/yorb-mbr.bin build/yorb-stage2.bin build/yorb-bios-bootstrap.bin
 
 build/yorb-mbr.bin: boot/bios/mbr.asm | build
@@ -39,3 +40,6 @@ build/yorb-stage2.bin: boot/bios/stage2.asm | build
 
 build/yorb-bios-bootstrap.bin: build/yorb-mbr.bin build/yorb-stage2.bin
 	cat $^ > $@
+
+clean:
+	rm -rf build
