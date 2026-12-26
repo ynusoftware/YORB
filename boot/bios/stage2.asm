@@ -3,6 +3,8 @@ ORG 0x8000
 
 %define MBR_PARTITION_TABLE 0x7DBE
 %define SUPERBLOCK_BUFFER  0x0600
+%define E820_BUFFER         0x5000
+%define E820_MAX            32
 
 start:
     cli
@@ -34,6 +36,12 @@ start:
     call puts
     mov eax, [partition_lba]
     call print_hex32
+    call collect_e820
+    jc e820_error
+    mov si, e820_message
+    call puts
+    mov ax, [e820_count]
+    call print_hex16
     mov si, next_message
     call puts
 halt_forever:
@@ -50,6 +58,57 @@ no_ext2:
     mov si, no_ext2_message
     call puts
     jmp halt_forever
+
+e820_error:
+    mov si, e820_error_message
+    call puts
+    jmp halt_forever
+
+; Collect up to 32 BIOS E820 records at physical 0x5000.
+; Each record is the standard 24-byte ACPI 3.x format.
+; Returns CF clear on success, CF set if firmware provides no usable map.
+collect_e820:
+    pushad
+    push es
+    xor ax, ax
+    mov es, ax
+    mov di, E820_BUFFER
+    xor ebx, ebx
+    mov word [e820_count], 0
+.next:
+    cmp word [e820_count], E820_MAX
+    jae .done
+    mov dword [es:di + 20], 1
+    mov eax, 0xE820
+    mov edx, 0x534D4150
+    mov ecx, 24
+    int 0x15
+    jc .failed
+    cmp eax, 0x534D4150
+    jne .failed
+    cmp ecx, 20
+    jb .failed
+    ; Ignore zero-length records.
+    mov eax, [es:di + 8]
+    or eax, [es:di + 12]
+    jz .continue
+    add di, 24
+    inc word [e820_count]
+.continue:
+    test ebx, ebx
+    jnz .next
+.done:
+    cmp word [e820_count], 0
+    je .failed
+    pop es
+    popad
+    clc
+    ret
+.failed:
+    pop es
+    popad
+    stc
+    ret
 
 find_ext2_partition:
     mov di, MBR_PARTITION_TABLE
@@ -131,6 +190,32 @@ puts:
 .done:
     ret
 
+print_hex16:
+    push ax
+    push bx
+    push cx
+    mov bx, ax
+    mov cx, 4
+.hex16:
+    rol bx, 4
+    mov al, bl
+    and al, 0x0F
+    cmp al, 9
+    jbe .digit16
+    add al, 7
+.digit16:
+    add al, '0'
+    out 0xE9, al
+    mov ah, 0x0E
+    mov bh, 0
+    mov bl, 7
+    int 0x10
+    loop .hex16
+    pop cx
+    pop bx
+    pop ax
+    ret
+
 print_hex32:
     push eax
     push ebx
@@ -161,7 +246,9 @@ print_hex32:
     pop eax
     ret
 
+
 boot_drive: db 0
+e820_count: dw 0
 partition_lba: dd 0
 bios_flags: dw 0
 
@@ -177,6 +264,8 @@ banner: db 13, 10, "YORB BIOS second stage", 13, 10, 0
 edd_message: db "YORB: BIOS EDD reads unavailable", 13, 10, 0
 no_ext2_message: db "YORB: no primary ext2 partition found", 13, 10, 0
 found_message: db "YORB: ext2 partition found at LBA 0x", 0
-next_message: db 13, 10, "Next: load yorb.cfg and ELF kernel.", 13, 10, 0
+e820_message: db 13, 10, "YORB: E820 entries collected: 0x", 0
+e820_error_message: db "YORB: BIOS E820 memory map unavailable", 13, 10, 0
+next_message: db 13, 10, "Next: protected-mode runtime and kernel loader.", 13, 10, 0
 
 times 16384-($-$$) db 0
