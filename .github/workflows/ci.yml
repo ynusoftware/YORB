@@ -40,3 +40,5 @@ jobs:
           grep -Fq 'YORB BIOS second stage' build/boot.log
           grep -Fq 'YORB: ext2 partition found at LBA 0x00000800' build/boot.log
           grep -Fq 'YORB: E820 entries collected: 0x' build/boot.log
+          grep -Fq 'YORB: protected mode entered' build/boot.log
+          grep -Fq 'YORB: ATA PIO sector read verified (ext2 superblock)' build/boot.log
