@@ -57,7 +57,7 @@ int yorb_elf_load(const void *image_ptr, size_t image_size,
     if ((!is64 && image[4] != 1u) ||
         (is64 != (expected_arch == YORB_ELF_X86_64))) return E_ARCH;
     if (!range_ok(image_size, 0, is64 ? 64u : 52u)) return E_FORMAT;
-    if (rd16(image + 16) != ET_EXEC) return E_FORMAT;
+    if (rd16(image + 16) != ET_EXEC || rd32(image + 20) != 1u) return E_FORMAT;
     machine = rd16(image + 18);
     if ((expected_arch == YORB_ELF_X86 && machine != EM_386) ||
         (expected_arch == YORB_ELF_X86_64 && machine != EM_X86_64))
