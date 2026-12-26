@@ -10,7 +10,9 @@ YORB is an independent bootloader project by YNU Systems. It is being developed 
 - The BIOS MBR bootstrap checks for INT 13h Extensions (EDD), loads the 16 KiB second stage from LBAs 1–32, and transfers control to it.
 - The BIOS second stage scans the four primary MBR partition entries, uses EDD to read each candidate partition's ext2 superblock, and reports the first ext2 partition it finds.
 - A read-only classic ext2 C reader is implemented and host-testable. It supports 1, 2, and 4 KiB blocks, root-relative path lookup, and direct through triple-indirect block mapping.
-- The ext2 C reader is **not yet connected to the real-mode BIOS stage**. The stage currently detects an ext2 partition only; it does not load `yorb.cfg`, select an entry, load an ELF kernel, or hand off to a kernel.
+- A host-testable ELF loader validates and loads little-endian ELF32/i386 and ELF64/x86-64 `PT_LOAD` segments through a physical-memory write callback. It checks segment bounds, overlap, alignment, architecture, and executable entry-point coverage.
+- A versioned boot-information ABI is defined for x86 and x86_64 kernels. It carries physical addresses for the memory map and command line, boot-volume details, flags, and the selected entry name.
+- The ELF loader and boot-information ABI are **not yet connected to the real-mode BIOS stage**. The stage currently detects an ext2 partition only; it does not load `yorb.cfg`, select an entry, load an ELF kernel, or hand off to a kernel.
 - BIOS execution still needs emulator validation. A successful host test does not prove that the BIOS assembly works on real firmware.
 
 ## Configuration
@@ -68,10 +70,10 @@ The current bootstrap reserves LBAs 0–32. A partitioned disk layout must keep 
 2. [x] Add the BIOS MBR entry point and fixed-size second stage.
 3. [x] Add BIOS EDD sector reads and primary-partition ext2-superblock detection.
 4. [x] Add a host-testable read-only ext2 filesystem reader.
-5. [ ] Connect the BIOS disk service to the ext2 reader in the boot environment.
-6. [ ] Read and parse `yorb.cfg` during boot and present/select boot entries.
-7. [ ] Load and validate ELF kernels.
-8. [ ] Pass YORB boot information and kernel arguments to the kernel.
+5. [x] Add host-testable ELF32/ELF64 segment loading and a versioned boot-information ABI.
+6. [ ] Connect the BIOS disk service to the ext2 reader in the boot environment.
+7. [ ] Read and parse `yorb.cfg` during boot and present/select boot entries.
+8. [ ] Connect ELF loading and the boot-information ABI to the BIOS handoff.
 9. [ ] Add UEFI and complete the x86 / x86_64 paths.
 
 YORB is still an early development project and is not yet a complete or kernel-booting bootloader.
