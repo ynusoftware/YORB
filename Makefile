@@ -14,8 +14,12 @@ build/yorb-config-check: src/config.c src/config_check.c include/yorb_config.h |
 build/test-config: src/config.c tests/test_config.c include/yorb_config.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) src/config.c tests/test_config.c -o $@
 
-test: build/test-config
+build/test-ext2: src/ext2.c tests/test_ext2.c include/yorb_ext2.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) src/ext2.c tests/test_ext2.c -o $@
+
+test: build/test-config build/test-ext2
 	./build/test-config
+	./build/test-ext2
 
 check-config: build/yorb-config-check
 	./build/yorb-config-check examples/yorb.cfg
