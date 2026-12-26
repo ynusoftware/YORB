@@ -36,9 +36,10 @@ static int block_read(yorb_ext2_t *fs, uint32_t block, uint8_t *out) {
 int yorb_ext2_mount(yorb_ext2_t *fs, const yorb_ext2_device_t *dev) {
     uint8_t sb[1024];
     uint32_t log_block, rev, incompat, first_ino;
-    uint64_t data_blocks, groups_b, groups_i;
+    uint64_t data_blocks, groups_b;
     if (!fs || !dev || !dev->read_sectors ||
-        dev->partition_lba > dev->disk_sector_count) return E_ARG;
+        dev->partition_lba > dev->disk_sector_count ||
+        dev->disk_sector_count - dev->partition_lba < 4u) return E_ARG;
     memset(fs, 0, sizeof(*fs));
     fs->device = *dev;
     if (dev->read_sectors(dev->context, dev->partition_lba + 2u, 2u, sb) != 0)
@@ -60,21 +61,20 @@ int yorb_ext2_mount(yorb_ext2_t *fs, const yorb_ext2_device_t *dev) {
     incompat = fs->feature_incompat;
     first_ino = rev == 0 ? 11u : u32(sb + 84);
 
-    if (!fs->blocks_count || !fs->inodes_count ||
+    if (rev > 1u || !fs->blocks_count || !fs->inodes_count ||
         !fs->blocks_per_group || !fs->inodes_per_group ||
         fs->first_data_block != (fs->block_size == 1024u ? 1u : 0u) ||
         fs->inode_size < 128u || fs->inode_size > 256u ||
         (fs->inode_size & 3u) || fs->block_size % fs->inode_size)
         return E_CORRUPT;
-    if ((incompat & ~EXT2_INCOMPAT_SUPPORTED) != 0u)
+    if ((incompat & ~EXT2_INCOMPAT_SUPPORTED) != 0u ||
+        (fs->feature_ro_compat & ~(0x0001u | EXT2_LARGE_FILE)) != 0u)
         return E_UNSUPPORTED;
     if (first_ino < 11u && rev != 0u) return E_CORRUPT;
 
     data_blocks = (uint64_t)fs->blocks_count - fs->first_data_block;
     groups_b = (data_blocks + fs->blocks_per_group - 1u) / fs->blocks_per_group;
-    groups_i = ((uint64_t)fs->inodes_count + fs->inodes_per_group - 1u) /
-               fs->inodes_per_group;
-    if (!data_blocks || !groups_b || !groups_i || groups_b > groups_i + 1u)
+    if (!data_blocks || !groups_b || groups_b > UINT32_MAX)
         return E_CORRUPT;
     fs->groups_count = (uint32_t)groups_b;
     fs->mounted = 1;
