@@ -90,6 +90,8 @@ yorb_bios_read_sector:
     push dx
     push si
     push di
+    push ds
+    push es
     mov [dap_lba], eax
     mov dword [dap_lba + 4], 0
     mov [dap_offset], bx
@@ -99,12 +101,22 @@ yorb_bios_read_sector:
     mov dl, [boot_drive]
     mov ah, 0x42
     int 0x13
+    pushf
+    pop word [bios_flags]
+    pop es
+    pop ds
     pop di
     pop si
     pop dx
     pop cx
     pop bx
     pop eax
+    test word [bios_flags], 1
+    jnz .failed
+    clc
+    ret
+.failed:
+    stc
     ret
 
 puts:
@@ -147,6 +159,7 @@ print_hex32:
 
 boot_drive: db 0
 partition_lba: dd 0
+bios_flags: dw 0
 
 align 4
 disk_packet:
