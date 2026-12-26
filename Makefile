@@ -22,3 +22,20 @@ check-config: build/yorb-config-check
 
 clean:
 	rm -rf build
+
+# BIOS/MBR bootstrap artifacts (requires NASM).
+NASM ?= nasm
+
+.PHONY: bios-stage
+bios-stage: build/yorb-mbr.bin build/yorb-stage2.bin build/yorb-bios-bootstrap.bin
+
+build/yorb-mbr.bin: boot/bios/mbr.asm | build
+	$(NASM) -f bin $< -o $@
+	test "$$(wc -c < $@)" -eq 512
+
+build/yorb-stage2.bin: boot/bios/stage2.asm | build
+	$(NASM) -f bin $< -o $@
+	test "$$(wc -c < $@)" -eq 16384
+
+build/yorb-bios-bootstrap.bin: build/yorb-mbr.bin build/yorb-stage2.bin
+	cat $^ > $@
