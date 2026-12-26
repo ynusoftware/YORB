@@ -17,9 +17,17 @@ build/test-config: src/config.c tests/test_config.c include/yorb_config.h | buil
 build/test-ext2: src/ext2.c tests/test_ext2.c include/yorb_ext2.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) src/ext2.c tests/test_ext2.c -o $@
 
-test: build/test-config build/test-ext2
+build/test-elf: src/elf.c tests/test_elf.c include/yorb_elf.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) src/elf.c tests/test_elf.c -o $@
+
+build/test-bootinfo: tests/test_bootinfo.c include/yorb_bootinfo.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bootinfo.c -o $@
+
+test: build/test-config build/test-ext2 build/test-elf build/test-bootinfo
 	./build/test-config
 	./build/test-ext2
+	./build/test-elf
+	./build/test-bootinfo
 	python3 tests/test_patch_mbr.py
 
 check-config: build/yorb-config-check
