@@ -39,3 +39,4 @@ jobs:
           cat build/boot.log
           grep -Fq 'YORB BIOS second stage' build/boot.log
           grep -Fq 'YORB: ext2 partition found at LBA 0x00000800' build/boot.log
+          grep -Fq 'YORB: E820 entries collected: 0x' build/boot.log
