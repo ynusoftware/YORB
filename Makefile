@@ -23,11 +23,15 @@ build/test-elf: src/elf.c tests/test_elf.c include/yorb_elf.h | build
 build/test-bootinfo: tests/test_bootinfo.c include/yorb_bootinfo.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bootinfo.c -o $@
 
-test: build/test-config build/test-ext2 build/test-elf build/test-bootinfo
+build/test-bootflow: src/config.c src/ext2.c src/elf.c src/bootflow.c tests/test_bootflow.c include/yorb_bootflow.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) src/config.c src/ext2.c src/elf.c src/bootflow.c tests/test_bootflow.c -o $@
+
+test: build/test-config build/test-ext2 build/test-elf build/test-bootinfo build/test-bootflow
 	./build/test-config
 	./build/test-ext2
 	./build/test-elf
 	./build/test-bootinfo
+	./build/test-bootflow
 	python3 tests/test_patch_mbr.py
 
 check-config: build/yorb-config-check
