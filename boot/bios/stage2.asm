@@ -148,6 +148,7 @@ print_hex32:
 boot_drive: db 0
 partition_lba: dd 0
 
+align 4
 disk_packet:
     db 0x10, 0
 dap_count: dw 1
