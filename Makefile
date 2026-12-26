@@ -20,6 +20,7 @@ build/test-ext2: src/ext2.c tests/test_ext2.c include/yorb_ext2.h | build
 test: build/test-config build/test-ext2
 	./build/test-config
 	./build/test-ext2
+	python3 tests/test_patch_mbr.py
 
 check-config: build/yorb-config-check
 	./build/yorb-config-check examples/yorb.cfg
@@ -43,3 +44,8 @@ build/yorb-stage2.bin: boot/bios/stage2.asm | build
 
 build/yorb-bios-bootstrap.bin: build/yorb-mbr.bin build/yorb-stage2.bin
 	cat $^ > $@
+
+.PHONY: patch-mbr
+patch-mbr: bios-stage
+	@test -n "$(IMAGE)" || (echo "Usage: make patch-mbr IMAGE=path/to/disk.img" >&2; exit 2)
+	python3 tools/patch_mbr.py --image "$(IMAGE)" --mbr build/yorb-mbr.bin
