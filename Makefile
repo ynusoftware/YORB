@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 CPPFLAGS += -Iinclude
 
-.PHONY: all test clean check-config
+.PHONY: all test test-ext2 clean check-config
 all: build/yorb-config-check
 
 build:
