@@ -42,8 +42,14 @@ start:
     call puts
     mov ax, [e820_count]
     call print_hex16
-    mov si, next_message
-    call puts
+    ; Switch to a flat 32-bit protected-mode runtime.
+    cli
+    lgdt [gdt_descriptor]
+    mov eax, cr0
+    or eax, 1
+    mov cr0, eax
+    jmp dword 0x08:protected_mode_entry
+
 halt_forever:
     cli
     hlt
@@ -247,6 +253,145 @@ print_hex32:
     ret
 
 
+; Flat 32-bit protected-mode GDT.
+align 8
+gdt_start:
+    dq 0
+    ; 4 GiB code segment, selector 0x08.
+    dw 0xFFFF, 0x0000
+    db 0x00, 0x9A, 0xCF, 0x00
+    ; 4 GiB data segment, selector 0x10.
+    dw 0xFFFF, 0x0000
+    db 0x00, 0x92, 0xCF, 0x00
+gdt_end:
+gdt_descriptor:
+    dw gdt_end - gdt_start - 1
+    dd gdt_start
+
+BITS 32
+protected_mode_entry:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    mov ss, ax
+    mov esp, 0x7C00
+    cld
+    mov esi, pm_message
+    call pm_puts
+
+    ; Re-read the ext2 superblock using primary-master ATA PIO.
+    mov eax, [partition_lba]
+    add eax, 2
+    jc ata_error
+    mov edi, SUPERBLOCK_BUFFER
+    call ata_pio_read_sector
+    jc ata_error
+    cmp word [SUPERBLOCK_BUFFER + 56], 0xEF53
+    jne ata_magic_error
+    mov esi, ata_ok_message
+    call pm_puts
+.pm_halt:
+    cli
+    hlt
+    jmp .pm_halt
+
+ata_error:
+    mov esi, ata_error_message
+    call pm_puts
+    jmp .pm_halt
+ata_magic_error:
+    mov esi, ata_magic_message
+    call pm_puts
+    jmp .pm_halt
+
+pm_puts:
+    lodsb
+    test al, al
+    jz .done
+    mov dx, 0x00E9
+    out dx, al
+    jmp pm_puts
+.done:
+    ret
+
+; Primary-channel, master-device ATA PIO LBA28, one 512-byte sector.
+; EAX = LBA, EDI = physical destination. CF indicates failure.
+ata_pio_read_sector:
+    pushad
+    cmp eax, 0x0FFFFFFF
+    ja .fail
+    mov ebp, eax
+    mov dx, 0x01F6
+    mov eax, ebp
+    shr eax, 24
+    and al, 0x0F
+    or al, 0xE0
+    out dx, al
+    mov ecx, 4
+.delay:
+    in al, dx
+    loop .delay
+
+    mov ecx, 0x00100000
+.wait_ready:
+    mov dx, 0x01F7
+    in al, dx
+    cmp al, 0xFF
+    je .fail
+    test al, 0x80
+    jz .ready
+    loop .wait_ready
+    jmp .fail
+.ready:
+    test al, 0x21
+    jnz .fail
+    mov dx, 0x01F2
+    mov al, 1
+    out dx, al
+    mov dx, 0x01F3
+    mov eax, ebp
+    out dx, al
+    mov dx, 0x01F4
+    mov eax, ebp
+    shr eax, 8
+    out dx, al
+    mov dx, 0x01F5
+    mov eax, ebp
+    shr eax, 16
+    out dx, al
+    mov dx, 0x01F7
+    mov al, 0x20
+    out dx, al
+
+    mov ecx, 0x00100000
+.wait_drq:
+    in al, dx
+    cmp al, 0xFF
+    je .fail
+    test al, 0x01
+    jnz .fail
+    test al, 0x80
+    jnz .busy
+    test al, 0x08
+    jnz .read
+.busy:
+    loop .wait_drq
+    jmp .fail
+.read:
+    mov dx, 0x01F0
+    mov ecx, 256
+    rep insw
+    popad
+    clc
+    ret
+.fail:
+    popad
+    stc
+    ret
+
+BITS 16
 boot_drive: db 0
 e820_count: dw 0
 partition_lba: dd 0
@@ -266,6 +411,13 @@ no_ext2_message: db "YORB: no primary ext2 partition found", 13, 10, 0
 found_message: db "YORB: ext2 partition found at LBA 0x", 0
 e820_message: db 13, 10, "YORB: E820 entries collected: 0x", 0
 e820_error_message: db "YORB: BIOS E820 memory map unavailable", 13, 10, 0
-next_message: db 13, 10, "Next: protected-mode runtime and kernel loader.", 13, 10, 0
+
+BITS 32
+pm_message: db 13, 10, "YORB: protected mode entered", 13, 10, 0
+ata_ok_message: db "YORB: ATA PIO sector read verified (ext2 superblock)", 13, 10, 0
+ata_error_message: db "YORB: ATA PIO read failed", 13, 10, 0
+ata_magic_message: db "YORB: ATA PIO read returned invalid ext2 magic", 13, 10, 0
+
+BITS 16
 
 times 16384-($-$$) db 0
