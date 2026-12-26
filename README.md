@@ -10,10 +10,11 @@ YORB is an independent bootloader project by YNU Systems. It is being developed 
 - The BIOS MBR bootstrap checks for INT 13h Extensions (EDD), loads the 16 KiB second stage from LBAs 1–32, and transfers control to it.
 - The BIOS second stage scans the four primary MBR partition entries, uses EDD to read each candidate partition's ext2 superblock, and reports the first ext2 partition it finds.
 - A read-only classic ext2 C reader is implemented and host-testable. It supports 1, 2, and 4 KiB blocks, root-relative path lookup, and direct through triple-indirect block mapping.
-- A host-testable ELF loader validates and loads little-endian ELF32/i386 and ELF64/x86-64 `PT_LOAD` segments through a physical-memory write callback. It checks segment bounds, overlap, alignment, architecture, and executable entry-point coverage.
-- A versioned boot-information ABI is defined for x86 and x86_64 kernels. It carries physical addresses for the memory map and command line, boot-volume details, flags, and the selected entry name.
-- The ELF loader and boot-information ABI are **not yet connected to the real-mode BIOS stage**. The stage currently detects an ext2 partition only; it does not load `yorb.cfg`, select an entry, load an ELF kernel, or hand off to a kernel.
-- BIOS execution still needs emulator validation. A successful host test does not prove that the BIOS assembly works on real firmware.
+- A host-testable ELF loader validates and loads little-endian ELF32/i386 and ELF64/x86-64 `PT_LOAD` segments through a physical-memory write callback.
+- A configuration-driven boot-flow module now composes the parser, ext2 reader, and ELF loader: it reads `/yorb.cfg`, selects an entry compatible with the requested architecture, reads the exact path from that entry's `boot` directive, and loads that ELF. It does not assume a filename such as `kernel.elf` or `krnl.elf`.
+- The boot-flow module is currently host-testable integration code. It is **not yet connected to the BIOS real-mode stage or a protected-mode runtime**.
+- A versioned YORB boot-information ABI is defined for future native YORB handoffs. Yumnei compatibility will use a Multiboot2 information structure and handoff, not this custom ABI.
+- BIOS execution still needs emulator validation. Passing host tests does not prove BIOS assembly works in an emulator or on physical firmware.
 
 ## Configuration
 
@@ -24,10 +25,12 @@ sys: x86_64, x86
 tmo: none
 
 entrypar: Yumnei {
-    boot your/kernel/directory/kernel.elf
+    boot /boot/your-kernel-filename.elf
     bootargs --MBR --txt --NOVGA
 }
 ```
+
+The filename above is illustrative. YORB loads the path written after `boot`; the path can be different for every entry.
 
 - `sys`: comma-separated supported architectures (`x86_64`, `x86`).
 - `tmo`: menu timeout in seconds, or `none` to wait indefinitely.
@@ -71,9 +74,9 @@ The current bootstrap reserves LBAs 0–32. A partitioned disk layout must keep 
 3. [x] Add BIOS EDD sector reads and primary-partition ext2-superblock detection.
 4. [x] Add a host-testable read-only ext2 filesystem reader.
 5. [x] Add host-testable ELF32/ELF64 segment loading and a versioned boot-information ABI.
-6. [ ] Connect the BIOS disk service to the ext2 reader in the boot environment.
-7. [ ] Read and parse `yorb.cfg` during boot and present/select boot entries.
-8. [ ] Connect ELF loading and the boot-information ABI to the BIOS handoff.
-9. [ ] Add UEFI and complete the x86 / x86_64 paths.
+6. [x] Add host-testable config → ext2 → ELF boot-flow composition with a config-defined kernel pathname.
+7. [ ] Connect BIOS disk access, config parsing, and the boot-flow module to a protected-mode runtime.
+8. [ ] Build Multiboot2 information from the BIOS E820 memory map and hand off to a Yumnei kernel.
+9. [ ] Add QEMU hard-disk boot tests, then UEFI and complete x86 support.
 
 YORB is still an early development project and is not yet a complete or kernel-booting bootloader.
