@@ -17,7 +17,6 @@ start:
     mov si, banner
     call puts
 
-    ; Confirm EDD support before attempting any partition reads.
     mov ah, 0x41
     mov bx, 0x55AA
     mov dl, [boot_drive]
@@ -52,8 +51,6 @@ no_ext2:
     call puts
     jmp .halt
 
-; Scan all four primary MBR entries. A partition is accepted only when
-; its ext2 superblock magic is present at partition_start + sector 2.
 find_ext2_partition:
     mov di, MBR_PARTITION_TABLE
     mov cx, 4
@@ -84,11 +81,10 @@ find_ext2_partition:
     clc
     ret
 
-; BIOS EDD single-sector read.
-; Input: EAX = 32-bit LBA, ES:BX = destination.
-; Output: CF clear on success, set on failure.
+; Input: EAX = 32-bit LBA, ES:BX = 512-byte destination.
+; Output: CF clear on success, set on BIOS error.
 yorb_bios_read_sector:
-    push ax
+    push eax
     push bx
     push cx
     push dx
@@ -108,7 +104,7 @@ yorb_bios_read_sector:
     pop dx
     pop cx
     pop bx
-    pop ax
+    pop eax
     ret
 
 puts:
@@ -122,14 +118,13 @@ puts:
 .done:
     ret
 
-; Print EAX as eight hexadecimal digits.
 print_hex32:
-    push ax
-    push bx
+    push eax
+    push ebx
     push cx
     push dx
     mov cx, 8
-    mov bx, eax
+    mov ebx, eax
 .hex:
     rol ebx, 4
     mov al, bl
@@ -146,8 +141,8 @@ print_hex32:
     loop .hex
     pop dx
     pop cx
-    pop bx
-    pop ax
+    pop ebx
+    pop eax
     ret
 
 boot_drive: db 0
